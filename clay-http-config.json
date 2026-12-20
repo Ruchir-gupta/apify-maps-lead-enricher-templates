@@ -1,0 +1,28 @@
+{
+  "method": "POST",
+  "endpoint": "https://api.apify.com/v2/acts/pulsefetch~maps-domain-outreach-enricher/run-sync-get-dataset-items",
+  "headers": {
+    "Authorization": "Bearer YOUR_APIFY_API_TOKEN",
+    "Content-Type": "application/json"
+  },
+  "body": {
+    "domainsOrUrls": [
+      "{{Website}}"
+    ],
+    "enableDecisionMakerDiscovery": true,
+    "enableDnsEmailHygiene": true,
+    "enableSiteAuditAndPitch": true,
+    "excludeFreeEmailProviders": false,
+    "excludeRoleEmails": false,
+    "includeNoWebsiteLeads": true,
+    "onlyOutputWithEmail": false,
+    "respectRobotsTxt": true,
+    "leads": [],
+    "maxDomains": 100,
+    "maxPagesPerDomain": 4,
+    "concurrency": 15,
+    "requestTimeoutSecs": 15,
+    "minOpportunityScore": 0,
+    "agencyNicheLabel": "digital growth"
+  }
+}

@@ -1,0 +1,211 @@
+{
+  "name": "Google Maps & Domain Lead Enricher (Apify)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Quick Setup (60 Seconds)\n1. Get your free Apify API token from: https://console.apify.com/settings/integrations\n2. Open the **Run Apify Lead Enricher** node and replace `YOUR_APIFY_API_TOKEN` in the `Authorization` header.\n3. Click **Test workflow** to enrich sample domains, then connect Google Sheets, HubSpot, Instantly, or Smartlead after **Format Outreach Leads**.\n\nActor page: https://apify.com/pulsefetch/maps-domain-outreach-enricher",
+        "height": 200,
+        "width": 620
+      },
+      "id": "sticky-setup-note",
+      "name": "Setup Instructions",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        200,
+        80
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "manual-trigger-node",
+      "name": "When clicking 'Test workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        220,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/pulsefetch~maps-domain-outreach-enricher/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_APIFY_API_TOKEN"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"domainsOrUrls\": [\n    \"https://roofingcompanyaustin.com\",\n    \"https://www.clarkroofingtx.com\",\n    \"https://www.partnerspdi.com\"\n  ],\n  \"enableDecisionMakerDiscovery\": true,\n  \"enableDnsEmailHygiene\": true,\n  \"enableSiteAuditAndPitch\": true,\n  \"excludeFreeEmailProviders\": false,\n  \"excludeRoleEmails\": false,\n  \"includeNoWebsiteLeads\": true,\n  \"onlyOutputWithEmail\": false,\n  \"respectRobotsTxt\": true,\n  \"leads\": [],\n  \"maxDomains\": 100,\n  \"maxPagesPerDomain\": 4,\n  \"concurrency\": 15,\n  \"requestTimeoutSecs\": 15,\n  \"minOpportunityScore\": 0,\n  \"agencyNicheLabel\": \"paid ads and local SEO\"\n}",
+        "options": {}
+      },
+      "id": "apify-http-enricher",
+      "name": "Run Apify Lead Enricher",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "valid-email-check",
+              "leftValue": "={{ $json.primaryEmail }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "filter-valid-emails",
+      "name": "Filter Valid Emails",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2,
+      "position": [
+        740,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "col-company",
+              "name": "companyName",
+              "value": "={{ $json.companyName }}",
+              "type": "string"
+            },
+            {
+              "id": "col-domain",
+              "name": "domain",
+              "value": "={{ $json.domain }}",
+              "type": "string"
+            },
+            {
+              "id": "col-email",
+              "name": "primaryEmail",
+              "value": "={{ $json.primaryEmail }}",
+              "type": "string"
+            },
+            {
+              "id": "col-hygiene",
+              "name": "primaryEmailStatus",
+              "value": "={{ $json.primaryEmailStatus }}",
+              "type": "string"
+            },
+            {
+              "id": "col-provider",
+              "name": "mailProvider",
+              "value": "={{ $json.mailProvider }}",
+              "type": "string"
+            },
+            {
+              "id": "col-dm",
+              "name": "primaryDecisionMaker",
+              "value": "={{ $json.primaryDecisionMaker }}",
+              "type": "string"
+            },
+            {
+              "id": "col-phone",
+              "name": "primaryPhone",
+              "value": "={{ $json.primaryPhone }}",
+              "type": "string"
+            },
+            {
+              "id": "col-score",
+              "name": "opportunityScore",
+              "value": "={{ $json.opportunityScore }}",
+              "type": "number"
+            },
+            {
+              "id": "col-pitch",
+              "name": "topPitchSummary",
+              "value": "={{ $json.topPitchSummary }}",
+              "type": "string"
+            },
+            {
+              "id": "col-icebreaker",
+              "name": "oneLineIcebreaker",
+              "value": "={{ $json.oneLineIcebreaker }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "format-outreach-leads",
+      "name": "Format Outreach Leads",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1000,
+        340
+      ]
+    }
+  ],
+  "connections": {
+    "When clicking 'Test workflow'": {
+      "main": [
+        [
+          {
+            "node": "Run Apify Lead Enricher",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Apify Lead Enricher": {
+      "main": [
+        [
+          {
+            "node": "Filter Valid Emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Valid Emails": {
+      "main": [
+        [
+          {
+            "node": "Format Outreach Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

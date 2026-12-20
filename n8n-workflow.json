@@ -1,61 +1,158 @@
 {
-  "name": "Google Maps & Domain Lead Enricher (Apify)",
+  "name": "Automated Google Maps & Domain Lead Enrichment Pipeline (Apify + Sheets + Slack)",
   "nodes": [
     {
       "parameters": {
-        "content": "## Quick Setup (60 Seconds)\n1. Get your free Apify API token from: https://console.apify.com/settings/integrations\n2. Open the **Run Apify Lead Enricher** node and replace `YOUR_APIFY_API_TOKEN` in the `Authorization` header.\n3. Click **Test workflow** to enrich sample domains, then connect Google Sheets, HubSpot, Instantly, or Smartlead after **Format Outreach Leads**.\n\nActor page: https://apify.com/pulsefetch/maps-domain-outreach-enricher",
-        "height": 200,
-        "width": 620
+        "content": "## Automated B2B & Google Maps Lead Enrichment Pipeline\n\nTurns raw business domain lists in Google Sheets into MX-verified, scored, outreach-ready leads with decision-makers and custom icebreakers.\n\n### Setup (2 Minutes)\n1. Create a free Apify account and get your API token (`Settings > Integrations`).\n2. In **Run Apify Lead Enricher**, create a **Header Auth** credential:\n   - Name: `Authorization`\n   - Value: `Bearer YOUR_APIFY_TOKEN`\n3. Connect your Google Sheets credential and replace `YOUR_GOOGLE_SHEET_ID` in all Google Sheets nodes (tabs: `Input_Domains`, `Hot_Leads`, `Verified_Leads`, `Needs_Followup`).\n4. Connect Slack (or disable the Slack node if you only want Sheets).\n\n**Apify Actor:** https://apify.com/pulsefetch/maps-domain-outreach-enricher",
+        "height": 340,
+        "width": 540,
+        "color": 4
       },
-      "id": "sticky-setup-note",
-      "name": "Setup Instructions",
+      "id": "note-overview",
+      "name": "Sticky Note - Overview & Setup",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        200,
-        80
+        -120,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Stage 1: Input & Batch Deduplication\nReads pending rows from `Input_Domains`, cleans malformed URLs, removes duplicates, and packs all domains into a single Apify batch payload to minimize run start fees.",
+        "height": 140,
+        "width": 480,
+        "color": 5
+      },
+      "id": "note-stage-1",
+      "name": "Sticky Note - Stage 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        240,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Stage 2: Apify Enrichment & MX Quality Gate\nEnriches domains with verified emails, MX/SPF/DMARC checks, owner discovery, site audits, and icebreakers. Leads without valid MX emails are routed to `Needs_Followup`.",
+        "height": 140,
+        "width": 460,
+        "color": 6
+      },
+      "id": "note-stage-2",
+      "name": "Sticky Note - Stage 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        760,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Stage 3: Lead Scoring & Multi-Channel Routing\nFormats clean outreach columns and splits leads by `opportunityScore >= 40`. Hot leads go to `Hot_Leads` + instant Slack alert; standard leads go to `Verified_Leads`.",
+        "height": 140,
+        "width": 620,
+        "color": 3
+      },
+      "id": "note-stage-3",
+      "name": "Sticky Note - Stage 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1260,
+        220
       ]
     },
     {
       "parameters": {},
-      "id": "manual-trigger-node",
+      "id": "trigger-manual",
       "name": "When clicking 'Test workflow'",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
-        220,
-        340
+        0,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "trigger-schedule",
+      "name": "Daily Morning Sync",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        580
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Input_Domains",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "sheets-read-domains",
+      "name": "Read Target Domains",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        260,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const uniqueDomains = new Set();\n\nfor (const item of $input.all()) {\n  const raw = (item.json.Website || item.json.website || item.json.domain || item.json.url || '').toString().trim();\n  if (!raw) continue;\n  const normalized = /^https?:\\/\\//i.test(raw) ? raw : `https://${raw}`;\n  uniqueDomains.add(normalized);\n}\n\nconst domainsOrUrls = Array.from(uniqueDomains);\n\nif (domainsOrUrls.length === 0) {\n  return [];\n}\n\nreturn [{\n  json: {\n    domainsOrUrls,\n    domainCount: domainsOrUrls.length\n  }\n}];"
+      },
+      "id": "code-dedup-domains",
+      "name": "Clean & Deduplicate Domains",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        480
       ]
     },
     {
       "parameters": {
         "method": "POST",
         "url": "https://api.apify.com/v2/acts/pulsefetch~maps-domain-outreach-enricher/run-sync-get-dataset-items",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "Authorization",
-              "value": "Bearer YOUR_APIFY_API_TOKEN"
-            },
-            {
-              "name": "Content-Type",
-              "value": "application/json"
-            }
-          ]
-        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "{\n  \"domainsOrUrls\": [\n    \"https://roofingcompanyaustin.com\",\n    \"https://www.clarkroofingtx.com\",\n    \"https://www.partnerspdi.com\"\n  ],\n  \"enableDecisionMakerDiscovery\": true,\n  \"enableDnsEmailHygiene\": true,\n  \"enableSiteAuditAndPitch\": true,\n  \"excludeFreeEmailProviders\": false,\n  \"excludeRoleEmails\": false,\n  \"includeNoWebsiteLeads\": true,\n  \"onlyOutputWithEmail\": false,\n  \"respectRobotsTxt\": true,\n  \"leads\": [],\n  \"maxDomains\": 100,\n  \"maxPagesPerDomain\": 4,\n  \"concurrency\": 15,\n  \"requestTimeoutSecs\": 15,\n  \"minOpportunityScore\": 0,\n  \"agencyNicheLabel\": \"paid ads and local SEO\"\n}",
-        "options": {}
+        "jsonBody": "={{ JSON.stringify({ domainsOrUrls: $json.domainsOrUrls, enableDecisionMakerDiscovery: true, enableDnsEmailHygiene: true, enableSiteAuditAndPitch: true, excludeFreeEmailProviders: false, excludeRoleEmails: false, includeNoWebsiteLeads: true, onlyOutputWithEmail: false, respectRobotsTxt: true, leads: [], maxDomains: 100, maxPagesPerDomain: 4, concurrency: 15, requestTimeoutSecs: 15, minOpportunityScore: 0, agencyNicheLabel: 'paid ads and local SEO' }) }}",
+        "options": {
+          "timeout": 120000
+        }
       },
-      "id": "apify-http-enricher",
+      "id": "http-apify-enricher",
       "name": "Run Apify Lead Enricher",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        480,
-        340
+        760,
+        480
       ]
     },
     {
@@ -68,12 +165,22 @@
           },
           "conditions": [
             {
-              "id": "valid-email-check",
+              "id": "check-email-present",
               "leftValue": "={{ $json.primaryEmail }}",
               "rightValue": "",
               "operator": {
                 "type": "string",
                 "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "check-mx-valid",
+              "leftValue": "={{ Boolean($json.mxValid) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
                 "singleValue": true
               }
             }
@@ -82,13 +189,13 @@
         },
         "options": {}
       },
-      "id": "filter-valid-emails",
-      "name": "Filter Valid Emails",
-      "type": "n8n-nodes-base.filter",
+      "id": "if-verified-email",
+      "name": "Has Verified Email & Valid MX?",
+      "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        740,
-        340
+        1020,
+        480
       ]
     },
     {
@@ -96,81 +203,262 @@
         "assignments": {
           "assignments": [
             {
-              "id": "col-company",
+              "id": "field-company",
               "name": "companyName",
-              "value": "={{ $json.companyName }}",
+              "value": "={{ $json.companyName || '' }}",
               "type": "string"
             },
             {
-              "id": "col-domain",
+              "id": "field-domain",
               "name": "domain",
-              "value": "={{ $json.domain }}",
+              "value": "={{ $json.domain || '' }}",
               "type": "string"
             },
             {
-              "id": "col-email",
+              "id": "field-email",
               "name": "primaryEmail",
-              "value": "={{ $json.primaryEmail }}",
+              "value": "={{ $json.primaryEmail || '' }}",
               "type": "string"
             },
             {
-              "id": "col-hygiene",
+              "id": "field-status",
               "name": "primaryEmailStatus",
-              "value": "={{ $json.primaryEmailStatus }}",
+              "value": "={{ $json.primaryEmailStatus || '' }}",
               "type": "string"
             },
             {
-              "id": "col-provider",
+              "id": "field-provider",
               "name": "mailProvider",
-              "value": "={{ $json.mailProvider }}",
+              "value": "={{ $json.mailProvider || '' }}",
               "type": "string"
             },
             {
-              "id": "col-dm",
+              "id": "field-dm",
               "name": "primaryDecisionMaker",
-              "value": "={{ $json.primaryDecisionMaker }}",
+              "value": "={{ $json.primaryDecisionMaker || '' }}",
               "type": "string"
             },
             {
-              "id": "col-phone",
+              "id": "field-dm-title",
+              "name": "primaryDecisionMakerTitle",
+              "value": "={{ $json.primaryDecisionMakerTitle || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "field-phone",
               "name": "primaryPhone",
-              "value": "={{ $json.primaryPhone }}",
+              "value": "={{ $json.primaryPhone || '' }}",
               "type": "string"
             },
             {
-              "id": "col-score",
+              "id": "field-score",
               "name": "opportunityScore",
-              "value": "={{ $json.opportunityScore }}",
+              "value": "={{ Number($json.opportunityScore || 0) }}",
               "type": "number"
             },
             {
-              "id": "col-pitch",
+              "id": "field-pitch",
               "name": "topPitchSummary",
-              "value": "={{ $json.topPitchSummary }}",
+              "value": "={{ $json.topPitchSummary || '' }}",
               "type": "string"
             },
             {
-              "id": "col-icebreaker",
+              "id": "field-icebreaker",
               "name": "oneLineIcebreaker",
-              "value": "={{ $json.oneLineIcebreaker }}",
+              "value": "={{ $json.oneLineIcebreaker || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "field-timestamp",
+              "name": "enrichedAt",
+              "value": "={{ $now.toISO() }}",
               "type": "string"
             }
           ]
         },
         "options": {}
       },
-      "id": "format-outreach-leads",
-      "name": "Format Outreach Leads",
+      "id": "set-format-lead",
+      "name": "Format Outreach Schema",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1000,
-        340
+        1280,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "check-hot-score",
+              "leftValue": "={{ Number($json.opportunityScore || 0) }}",
+              "rightValue": 40,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-hot-lead",
+      "name": "High-Opportunity Lead (Score >= 40)?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Hot_Leads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      },
+      "id": "sheets-append-hot",
+      "name": "Save to Hot Leads Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1800,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "YOUR_SLACK_CHANNEL_ID",
+          "mode": "id"
+        },
+        "text": "=*New High-Opportunity Lead (Score: {{ $json.opportunityScore }}/100)*\n• *Company:* {{ $json.companyName }} ({{ $json.domain }})\n• *Email:* {{ $json.primaryEmail }} ({{ $json.mailProvider }})\n• *Contact:* {{ $json.primaryDecisionMaker || 'General Inbox' }}\n• *Pitch Angle:* {{ $json.topPitchSummary }}\n• *Icebreaker:* {{ $json.oneLineIcebreaker }}",
+        "otherOptions": {}
+      },
+      "id": "slack-notify-hot",
+      "name": "Send Hot Lead Slack Alert",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        2060,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Verified_Leads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      },
+      "id": "sheets-append-verified",
+      "name": "Save to Verified Leads Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1800,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Needs_Followup",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      },
+      "id": "sheets-append-followup",
+      "name": "Log Unverified or No-Website Leads",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1280,
+        620
       ]
     }
   ],
   "connections": {
     "When clicking 'Test workflow'": {
+      "main": [
+        [
+          {
+            "node": "Read Target Domains",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily Morning Sync": {
+      "main": [
+        [
+          {
+            "node": "Read Target Domains",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Target Domains": {
+      "main": [
+        [
+          {
+            "node": "Clean & Deduplicate Domains",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean & Deduplicate Domains": {
       "main": [
         [
           {
@@ -185,18 +473,65 @@
       "main": [
         [
           {
-            "node": "Filter Valid Emails",
+            "node": "Has Verified Email & Valid MX?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Filter Valid Emails": {
+    "Has Verified Email & Valid MX?": {
       "main": [
         [
           {
-            "node": "Format Outreach Leads",
+            "node": "Format Outreach Schema",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Unverified or No-Website Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Outreach Schema": {
+      "main": [
+        [
+          {
+            "node": "High-Opportunity Lead (Score >= 40)?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "High-Opportunity Lead (Score >= 40)?": {
+      "main": [
+        [
+          {
+            "node": "Save to Hot Leads Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Save to Verified Leads Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to Hot Leads Sheet": {
+      "main": [
+        [
+          {
+            "node": "Send Hot Lead Slack Alert",
             "type": "main",
             "index": 0
           }
